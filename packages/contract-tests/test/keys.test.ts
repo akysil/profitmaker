@@ -68,6 +68,12 @@ describe.skipIf(!STARTS_SERVER)('exchange accounts', () => {
     for (const answer of answers) expect(await answer.text()).not.toMatch(/contract-(key|secret)/);
   });
 
+  it('refuse accounts that need credentials the server cannot store', async () => {
+    const input = { source: 'db', exchange: ' Hyperliquid ', ...KEYS };
+    const error = await refused('alice', 'accounts.create', input, 'NOT_SUPPORTED', { on });
+    expect(error.message).toBe('hyperliquid accounts are not supported yet (requires privateKey, walletAddress).');
+  });
+
   it('refuse half of a key', async () => {
     const { id: account_id } = await add('db', 'Half');
     await refused('alice', 'accounts.update', { account_id, api_key: 'only-the-key' }, 'BAD_REQUEST', { on });

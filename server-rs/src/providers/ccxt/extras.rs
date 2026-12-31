@@ -45,7 +45,7 @@ impl CcxtAccounts {
     /// The account under the name that ccxt has for its exchange, if ccxt can do this there.
     fn in_ccxt(&self, account: &OpenAccount, market: Market, ability: Ability) -> Option<OpenAccount> {
         let exchange = name_in_ccxt(&account.exchange, market);
-        let can = self.abilities.get(exchange).is_some_and(|abilities| abilities.contains(&ability));
+        let can = self.abilities.get(exchange).is_some_and(|known| known.abilities.contains(&ability));
         can.then(|| OpenAccount { exchange: exchange.to_owned(), ..account.clone() })
     }
 }

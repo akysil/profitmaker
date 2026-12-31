@@ -425,6 +425,24 @@ mod tests {
         "has_ro_keys":true,"created_at":"2026-12-01T00:00:00Z","shared":true}"#;
 
     #[tokio::test]
+    async fn refuses_unsupported_credentials_before_calling_the_source() {
+        let (source, asked) = service(200, ROW).await;
+        let registry =
+            super::super::Keys { sources: vec![Box::new(source)], audit: Default::default(), held: Arc::default() };
+        let new =
+            |exchange: &str| NewAccount { exchange: exchange.into(), label: None, keys: keys(), read_only: false };
+        let error = registry.create(&owner(), "auth", new("hyperliquid")).await.unwrap_err();
+        assert_eq!(error.code, ErrorCode::NotSupported);
+        assert_eq!(error.message, "hyperliquid accounts are not supported yet (requires privateKey, walletAddress).");
+        assert!(asked.lock().unwrap().is_empty());
+
+        for exchange in ["binance", "okx"] {
+            registry.create(&owner(), "auth", new(exchange)).await.unwrap();
+        }
+        assert_eq!(asked.lock().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
     async fn sends_the_change_with_the_sign_in_of_the_caller() {
         let (source, asked) = service(200, ROW).await;
         let new =

@@ -6,6 +6,10 @@ The format follows Keep a Changelog and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Rust server refuses accounts it cannot store credentials for (#534).** `accounts.create` now answers `NOT_SUPPORTED` and names the missing fields before saving anything, just as the Bun server does. Saved accounts stay as they are.
+
 ## [4.19.1] - 2026-12-31
 
 Server 0.49.1, web client 1.36.1, CLI 2.19.0, contract 1.35.0, listing module 0.4.1.
