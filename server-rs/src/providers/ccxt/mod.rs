@@ -42,7 +42,13 @@ enum Ability {
     Transfers,
 }
 
-type Abilities = BTreeMap<String, Vec<Ability>>;
+#[derive(Deserialize)]
+struct Exchange {
+    abilities: Vec<Ability>,
+    unsupported_credentials: Vec<String>,
+}
+
+type Abilities = BTreeMap<String, Exchange>;
 
 fn known_to_ccxt() -> Abilities {
     serde_json::from_str(KNOWN_TO_CCXT).expect("exchanges with their abilities")
@@ -55,6 +61,10 @@ pub struct CcxtProvider {
 }
 
 impl CcxtProvider {
+    pub fn unsupported_credentials(exchange: &str) -> Vec<String> {
+        known_to_ccxt().remove(exchange).map_or_else(Vec::new, |known| known.unsupported_credentials)
+    }
+
     /// `idle`: how long the process stays without a question.
     pub fn new(program: Program, idle: Duration) -> Self {
         let pushed = DataSupport { fetch: true, stream: Some(StreamMode::Push) };
