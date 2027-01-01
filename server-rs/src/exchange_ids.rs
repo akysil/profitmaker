@@ -10,16 +10,26 @@ pub const ALIASES: [(&str, &str, bool); 5] = [
 ];
 
 /// Ids of accounts only: nothing here is served under them.
-const OF_ACCOUNTS: [(&str, &str); 2] = [("binancecoinm", "binance"), ("coinbaseadvanced", "coinbase")];
+const OF_ACCOUNTS: [(&str, &str, bool); 2] =
+    [("binancecoinm", "binance", true), ("coinbaseadvanced", "coinbase", false)];
+
+fn resolve(id: &str, include_futures: bool) -> String {
+    let id = id.trim().to_lowercase();
+    ALIASES
+        .into_iter()
+        .chain(OF_ACCOUNTS)
+        .find(|(alias, _, futures)| *alias == id && (include_futures || !futures))
+        .map_or(id, |(_, id, _)| id.to_owned())
+}
+
+/// The ccxt id, where a futures exchange can have credentials of its own.
+pub fn canonical_exchange_id(id: &str) -> String {
+    resolve(id, false)
+}
 
 /// Whether two ids name one exchange, whatever the spelling and the market.
 pub fn same_exchange(a: &str, b: &str) -> bool {
-    let venue = |id: &str| {
-        let id = id.trim().to_lowercase();
-        let mut names = ALIASES.into_iter().map(|(alias, id, _)| (alias, id)).chain(OF_ACCOUNTS);
-        names.find(|(alias, _)| *alias == id).map_or(id, |(_, id)| id.to_owned())
-    };
-    venue(a) == venue(b)
+    resolve(a, true) == resolve(b, true)
 }
 
 #[cfg(test)]

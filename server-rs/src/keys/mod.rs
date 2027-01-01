@@ -25,7 +25,8 @@ use audit::Audit;
 
 use crate::contract::{AccessLevel, Account, ApiError, ErrorCode, Grant, KeySourceInfo, TsUs};
 use crate::db::Db;
-use crate::exchange_ids::same_exchange;
+use crate::exchange_ids::{canonical_exchange_id, same_exchange};
+use crate::providers::CcxtProvider;
 use crate::secret::Secret;
 
 /// Whose accounts are meant.
@@ -414,10 +415,15 @@ impl Keys {
 
     pub async fn create(&self, owner: &Owner, source_id: &str, account: NewAccount) -> Result<Account, ApiError> {
         let source = Kind::by_id(source_id).and_then(|kind| self.source(kind, owner));
-        match source.and_then(|source| source.editor()) {
-            Some(editor) => editor.create(owner, account).await,
-            None => Err(refused(format!("accounts cannot be added to {source_id} here"))),
+        let Some(editor) = source.and_then(|source| source.editor()) else {
+            return Err(refused(format!("accounts cannot be added to {source_id} here")));
+        };
+        let id = canonical_exchange_id(&account.exchange);
+        let missing = CcxtProvider::unsupported_credentials(&id);
+        if !missing.is_empty() {
+            return Err(refused(format!("{id} accounts are not supported yet (requires {}).", missing.join(", "))));
         }
+        editor.create(owner, account).await
     }
 
     pub async fn update(&self, owner: &Owner, account_id: &str, edit: Edit) -> Result<Account, ApiError> {
