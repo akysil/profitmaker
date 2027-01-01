@@ -9,7 +9,7 @@ mod extras;
 mod tests;
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -42,11 +42,14 @@ enum Ability {
     Transfers,
 }
 
-type Abilities = BTreeMap<String, Vec<Ability>>;
-
-fn known_to_ccxt() -> Abilities {
-    serde_json::from_str(KNOWN_TO_CCXT).expect("exchanges with their abilities")
+#[derive(Deserialize)]
+struct Exchange {
+    abilities: Vec<Ability>,
+    unsupported_credentials: Vec<String>,
 }
+
+static EXCHANGES: LazyLock<BTreeMap<String, Exchange>> =
+    LazyLock::new(|| serde_json::from_str(KNOWN_TO_CCXT).expect("exchanges with their abilities"));
 
 pub struct CcxtProvider {
     capabilities: ProviderCapabilities,
@@ -55,6 +58,10 @@ pub struct CcxtProvider {
 }
 
 impl CcxtProvider {
+    pub fn unsupported_credentials(exchange: &str) -> &'static [String] {
+        EXCHANGES.get(exchange).map_or(&[], |info| &info.unsupported_credentials)
+    }
+
     /// `idle`: how long the process stays without a question.
     pub fn new(program: Program, idle: Duration) -> Self {
         let pushed = DataSupport { fetch: true, stream: Some(StreamMode::Push) };
@@ -85,14 +92,14 @@ impl CcxtProvider {
     /// The provider of what the library does not read about an account on its own exchanges.
     pub fn account_data(&self) -> CcxtAccounts {
         let exchanges = tradersdk::served().map(str::to_owned).collect();
-        CcxtAccounts::new(exchanges, known_to_ccxt(), Arc::clone(&self.calls))
+        CcxtAccounts::new(exchanges, Arc::clone(&self.calls))
     }
 }
 
 /// Never one with a typed connector. The two count amounts differently, contracts here and coins there, so
 /// one must not stand in for the other.
 fn exchanges() -> Vec<String> {
-    known_to_ccxt().into_keys().filter(|id| !tradersdk::serves(id)).collect()
+    EXCHANGES.keys().filter(|id| !tradersdk::serves(id)).cloned().collect()
 }
 
 #[async_trait]

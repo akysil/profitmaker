@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import ccxt, { type Exchange } from 'ccxt';
 import { expect, it } from 'vitest';
+import { unsupportedCredentials } from '../keys/passphrase';
 import { listTransferAccounts } from '../providers/transfers';
 
 /** What the Rust server asks ccxt for on every exchange, also on those where its own library trades. */
@@ -17,7 +18,10 @@ const abilitiesOf = (exchange: Exchange) => [
  */
 it('server-rs/ccxt-exchanges.json says what the installed ccxt can do', async () => {
   const constructors = ccxt as unknown as Record<string, new () => Exchange>;
-  const lines = [...ccxt.exchanges].sort().map((id) => `  ${JSON.stringify(id)}: ${JSON.stringify(abilitiesOf(new constructors[id]()))}`);
+  const lines = [...ccxt.exchanges].sort().map((id) => {
+    const info = { abilities: abilitiesOf(new constructors[id]()), unsupported_credentials: unsupportedCredentials(id) };
+    return `  ${JSON.stringify(id)}: ${JSON.stringify(info)}`;
+  });
   const list = `{\n${lines.join(',\n')}\n}\n`;
   await expect(list).toMatchFileSnapshot(resolve(import.meta.dirname, '../../../../server-rs/ccxt-exchanges.json'));
 });
