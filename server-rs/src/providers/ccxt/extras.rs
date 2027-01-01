@@ -7,7 +7,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use super::calls::Calls;
-use super::{Ability, EXCHANGES};
+use super::{Abilities, Ability};
 use crate::contract::{
     ApiError, Balances, Candles, DataSupport, DataType, ErrorCode, FuturesStats, Instrument, Ledger,
     LeverageMarketType, LeverageMarkets, LeverageResult, Leverages, Market, MarketInfo, MyTrades, Order, OrderBook,
@@ -22,11 +22,12 @@ use crate::market::{
 /// What ccxt cannot do on an exchange is answered without starting it.
 pub struct CcxtAccounts {
     capabilities: ProviderCapabilities,
+    abilities: Abilities,
     calls: Arc<Calls>,
 }
 
 impl CcxtAccounts {
-    pub(super) fn new(exchanges: Vec<String>, calls: Arc<Calls>) -> Self {
+    pub(super) fn new(exchanges: Vec<String>, abilities: Abilities, calls: Arc<Calls>) -> Self {
         let asked = DataSupport { fetch: true, stream: None };
         let capabilities = ProviderCapabilities {
             exchanges: ServedExchanges::Listed(exchanges),
@@ -38,13 +39,13 @@ impl CcxtAccounts {
             ]),
             trading: false,
         };
-        Self { capabilities, calls }
+        Self { capabilities, abilities, calls }
     }
 
     /// The account under the name that ccxt has for its exchange, if ccxt can do this there.
     fn in_ccxt(&self, account: &OpenAccount, market: Market, ability: Ability) -> Option<OpenAccount> {
         let exchange = name_in_ccxt(&account.exchange, market);
-        let can = EXCHANGES.get(exchange).is_some_and(|info| info.abilities.contains(&ability));
+        let can = self.abilities.get(exchange).is_some_and(|known| known.abilities.contains(&ability));
         can.then(|| OpenAccount { exchange: exchange.to_owned(), ..account.clone() })
     }
 }
